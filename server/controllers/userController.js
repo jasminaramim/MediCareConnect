@@ -20,10 +20,18 @@ export const updateUserStatus = async (req, res) => {
   }
 };
 
+import Doctor from "../models/Doctor.js";
+
 export const deleteUser = async (req, res) => {
   try {
     const user = await User.findByIdAndDelete(req.params.id);
     if (!user) return res.status(404).json({ message: "User not found" });
+    
+    // If the user was a doctor, also delete their doctor profile
+    if (user.role === "doctor") {
+      await Doctor.findOneAndDelete({ email: user.email });
+    }
+    
     res.json({ message: "User deleted" });
   } catch (err) {
     res.status(500).json({ message: err.message });

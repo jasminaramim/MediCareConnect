@@ -5,7 +5,8 @@ import {
   Search, Star, Clock, ChevronRight, MapPin, ArrowRight,
   Shield, Smartphone, Users, Award, Calendar, FileText
 } from "lucide-react";
-import { specializations, reviews, platformStats } from "./mockData";
+import { specializations, reviews } from "./mockData";
+import { api } from "../services/api";
 
 function AnimatedCounter({ end, suffix = "" }: { end: number; suffix?: string }) {
   const [count, setCount] = useState(0);
@@ -34,6 +35,12 @@ const whyChooseUs = [
 export function HomePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [featuredDoctors, setFeaturedDoctors] = useState<any[]>([]);
+  const [stats, setStats] = useState({
+    totalDoctors: 150,
+    totalPatients: 2500,
+    totalAppointments: 8900,
+    totalReviews: 3200,
+  });
 
   useEffect(() => {
     const fetchDoctors = async () => {
@@ -41,13 +48,24 @@ export function HomePage() {
         const res = await fetch("http://localhost:5000/api/doctors");
         const data = await res.json();
         if (Array.isArray(data)) {
-          setFeaturedDoctors(data.filter((d: any) => d.verificationStatus === "verified").slice(0, 6));
+          setFeaturedDoctors(data.slice(0, 6));
         }
       } catch (error) {
         console.error("Error fetching doctors:", error);
       }
     };
     fetchDoctors();
+
+    api.analytics.stats().then((res) => {
+      if (res) {
+        setStats({
+          totalDoctors: res.totalDoctors || 0,
+          totalPatients: res.totalPatients || 0,
+          totalAppointments: res.totalAppointments || 0,
+          totalReviews: res.totalReviews || 0,
+        });
+      }
+    }).catch((err) => console.error("Error fetching stats:", err));
   }, []);
 
   return (
@@ -174,10 +192,10 @@ export function HomePage() {
             className="grid grid-cols-2 lg:grid-cols-4 gap-8"
           >
             {[
-              { end: platformStats.totalDoctors, suffix: "+", label: "Verified Doctors", icon: "👨‍⚕️" },
-              { end: platformStats.totalPatients, suffix: "+", label: "Patients Served", icon: "👥" },
-              { end: platformStats.totalAppointments, suffix: "+", label: "Appointments", icon: "📅" },
-              { end: platformStats.totalReviews, suffix: "+", label: "Patient Reviews", icon: "⭐" },
+              { end: stats.totalDoctors, suffix: "+", label: "Verified Doctors", icon: <i className="fa-solid fa-user-doctor text-[#60a5fa]"></i> },
+              { end: stats.totalPatients, suffix: "+", label: "Patients Served", icon: <i className="fa-solid fa-users text-[#60a5fa]"></i> },
+              { end: stats.totalAppointments, suffix: "+", label: "Appointments", icon: <i className="fa-regular fa-calendar-check text-[#60a5fa]"></i> },
+              { end: stats.totalReviews, suffix: "+", label: "Patient Reviews", icon: <i className="fa-solid fa-star text-[#fbbf24]"></i> },
             ].map((stat, i) => (
               <motion.div
                 key={i}
@@ -220,13 +238,13 @@ export function HomePage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {featuredDoctors.map((doc, i) => (
             <motion.div
-              key={doc.id}
+              key={doc._id}
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.1 }}
             >
-              <Link to={`/doctors/${doc.id}`} className="group block bg-white rounded-2xl border border-border hover:shadow-lg transition-all overflow-hidden">
+              <Link to={`/doctors/${doc._id}`} className="group block bg-white rounded-2xl border border-border hover:shadow-lg transition-all overflow-hidden">
                 <div className="relative h-56 bg-secondary overflow-hidden">
                   <img
                     src={doc.profileImage}
@@ -352,30 +370,54 @@ export function HomePage() {
       </section>
 
       {/* CTA Banner */}
-      <section className="bg-gradient-to-r from-accent to-[#00695c] py-16 px-4">
-        <div className="max-w-4xl mx-auto text-center">
-          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-            <h2 className="text-white mb-4" style={{ fontFamily: "Nunito, sans-serif", fontWeight: 800, fontSize: "2rem" }}>
-              Ready to Take Control of Your Health?
-            </h2>
-            <p className="text-white/80 mb-8 max-w-xl mx-auto">
-              Join over 2,500 patients who've improved their healthcare journey with MediCare Connect.
-            </p>
-            <div className="flex items-center justify-center gap-4 flex-wrap">
-              <Link
-                to="/register"
-                className="px-8 py-3.5 bg-white text-accent rounded-xl font-bold hover:bg-white/90 transition-colors"
-              >
-                Get Started Free
-              </Link>
-              <Link
-                to="/doctors"
-                className="px-8 py-3.5 border-2 border-white/50 text-white rounded-xl font-semibold hover:bg-white/10 transition-colors"
-              >
-                Browse Doctors
-              </Link>
-            </div>
-          </motion.div>
+      <section className="relative py-24 bg-fixed bg-center bg-cover bg-no-repeat mt-12" style={{ backgroundImage: 'url("https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1600&h=900&fit=crop&auto=format")' }}>
+        <div className="absolute inset-0 bg-[#0d2137]/90 backdrop-blur-[2px]" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            {/* Text Content */}
+            <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}>
+              <h2 className="text-white mb-6 leading-tight" style={{ fontFamily: "Nunito, sans-serif", fontWeight: 800, fontSize: "clamp(2rem, 5vw, 3rem)" }}>
+                Ready to Take Control of Your Health?
+              </h2>
+              <p className="text-white/80 mb-8 text-lg leading-relaxed max-w-lg">
+                Join over 2,500 patients who've improved their healthcare journey with MediCare Connect. Expert care is just a few clicks away.
+              </p>
+              <div className="flex items-center gap-4 flex-wrap">
+                <Link
+                  to="/register"
+                  className="px-8 py-4 bg-primary text-white rounded-xl font-bold hover:bg-primary/90 transition-all hover:-translate-y-1 shadow-lg shadow-primary/30"
+                >
+                  Get Started Free
+                </Link>
+                <Link
+                  to="/doctors"
+                  className="px-8 py-4 border border-white/30 text-white rounded-xl font-semibold hover:bg-white/10 transition-colors"
+                >
+                  Browse Doctors
+                </Link>
+              </div>
+            </motion.div>
+
+            {/* Image Content */}
+            <motion.div initial={{ opacity: 0, x: 30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} className="hidden lg:block relative">
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0d2137] to-transparent z-10 rounded-3xl" />
+              <img 
+                src="https://images.unsplash.com/photo-1638202993928-7267aad84c31?w=800&h=800&fit=crop&auto=format" 
+                alt="Medical Professionals" 
+                className="rounded-3xl border border-white/10 shadow-2xl relative z-0 object-cover h-[400px] w-full"
+              />
+              {/* Floating Badge */}
+              <div className="absolute -bottom-6 -left-6 z-20 bg-white p-4 rounded-2xl shadow-xl flex items-center gap-4 border border-border">
+                <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                  <span className="text-2xl">👨‍⚕️</span>
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-foreground">150+ Experts</p>
+                  <p className="text-xs text-muted-foreground">Available Online</p>
+                </div>
+              </div>
+            </motion.div>
+          </div>
         </div>
       </section>
     </div>

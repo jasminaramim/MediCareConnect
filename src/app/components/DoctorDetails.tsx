@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router";
 import { Star, Clock, MapPin, Award, Calendar, ChevronLeft, CheckCircle, X } from "lucide-react";
 import { motion } from "motion/react";
 import { reviews } from "./mockData";
 import { useAuth } from "./AuthContext";
+import { api } from "../services/api";
+import { PaymentModal } from "./PaymentModal";
 
 export function DoctorDetails() {
   const { id } = useParams<{ id: string }>();
@@ -13,6 +15,8 @@ export function DoctorDetails() {
   const [showBooking, setShowBooking] = useState(false);
   const [symptoms, setSymptoms] = useState("");
   const [booked, setBooked] = useState(false);
+  const [showPayment, setShowPayment] = useState(false);
+  const [reviewsList, setReviewsList] = useState<any[]>([]);
 
   const [doc, setDoc] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -20,12 +24,13 @@ export function DoctorDetails() {
   useEffect(() => {
     const fetchDoctor = async () => {
       try {
-        const res = await fetch(`http://localhost:5000/api/doctors`);
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          const found = data.find((d: any) => d._id === id || d.id === id);
-          setDoc(found);
-        }
+        const res = await api.doctors.list();
+        const docsData = Array.isArray(res) ? res : (res as any).doctors || [];
+        const found = docsData.find((d: any) => d._id === id || d.id === id);
+        setDoc(found);
+        
+        const revs = await api.reviews.list();
+        setReviewsList(revs.filter((r: any) => r.doctorId === (found?._id || found?.id)));
       } catch (error) {
         console.error("Error fetching doctor:", error);
       } finally {
@@ -34,8 +39,6 @@ export function DoctorDetails() {
     };
     fetchDoctor();
   }, [id]);
-
-  const docReviews = reviews.filter((r) => r.doctorId === id);
 
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
@@ -56,8 +59,8 @@ export function DoctorDetails() {
   const handleBooking = () => {
     if (!user) { window.location.href = "/login"; return; }
     if (!selectedDay || !selectedSlot) { return; }
-    setBooked(true);
-    setTimeout(() => { setShowBooking(false); setBooked(false); setSelectedSlot(""); setSelectedDay(""); setSymptoms(""); }, 3000);
+    setShowBooking(false);
+    setShowPayment(true);
   };
 
   return (
@@ -155,17 +158,19 @@ export function DoctorDetails() {
             {/* Reviews */}
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="bg-white rounded-2xl border border-border p-6">
               <h2 className="text-foreground mb-6" style={{ fontFamily: "Nunito, sans-serif", fontWeight: 700, fontSize: "1.25rem" }}>
-                Patient Reviews ({docReviews.length || reviews.length})
+                Patient Reviews ({reviewsList.length})
               </h2>
               <div className="space-y-5">
-                {(docReviews.length > 0 ? docReviews : reviews).slice(0, 4).map((review) => (
-                  <div key={review.id} className="border-b border-border pb-5 last:border-0 last:pb-0">
+                {reviewsList.slice(0, 4).map((review) => (
+                  <div key={review._id} className="border-b border-border pb-5 last:border-0 last:pb-0">
                     <div className="flex items-start gap-3">
-                      <img src={review.patientPhoto} alt={review.patientName} className="w-10 h-10 rounded-full object-cover shrink-0" />
+                      <div className="w-10 h-10 bg-secondary rounded-full flex items-center justify-center shrink-0">
+                        <span className="font-bold text-primary">{review.patientName?.[0]}</span>
+                      </div>
                       <div className="flex-1">
                         <div className="flex items-center justify-between flex-wrap gap-2">
                           <p className="text-sm font-semibold text-foreground">{review.patientName}</p>
-                          <p className="text-xs text-muted-foreground">{review.createdAt}</p>
+                          <p className="text-xs text-muted-foreground">{new Date(review.createdAt).toLocaleDateString()}</p>
                         </div>
                         <div className="flex items-center gap-0.5 mt-0.5 mb-2">
                           {Array.from({ length: review.rating }).map((_, i) => (
@@ -252,26 +257,14 @@ export function DoctorDetails() {
             animate={{ opacity: 1, scale: 1 }}
             className="bg-white rounded-2xl border border-border w-full max-w-md p-6"
           >
-            {booked ? (
-              <div className="text-center py-8">
-                <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
-                <h3 className="text-foreground mb-2" style={{ fontFamily: "Nunito, sans-serif", fontWeight: 800, fontSize: "1.5rem" }}>
-                  Appointment Booked!
-                </h3>
-                <p className="text-muted-foreground text-sm">
-                  Your appointment with {doc.doctorName} on {selectedDay} at {selectedSlot} has been confirmed.
-                </p>
-              </div>
-            ) : (
-              <>
-                <div className="flex items-center justify-between mb-5">
-                  <h3 className="text-foreground" style={{ fontFamily: "Nunito, sans-serif", fontWeight: 700, fontSize: "1.125rem" }}>
-                    Confirm Appointment
-                  </h3>
-                  <button onClick={() => setShowBooking(false)} className="p-1.5 rounded-lg hover:bg-muted transition-colors">
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="text-foreground" style={{ fontFamily: "Nunito, sans-serif", fontWeight: 700, fontSize: "1.125rem" }}>
+                Confirm Appointment Details
+              </h3>
+              <button onClick={() => setShowBooking(false)} className="p-1.5 rounded-lg hover:bg-muted transition-colors">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
                 <div className="bg-muted rounded-xl p-4 mb-5 space-y-2">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Doctor</span>
@@ -316,11 +309,53 @@ export function DoctorDetails() {
                     onClick={handleBooking}
                     className="flex-1 py-3 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors"
                   >
-                    Pay & Confirm
+                    Proceed to Payment
                   </button>
                 </div>
-              </>
-            )}
+          </motion.div>
+        </div>
+      )}
+
+      {/* Payment Modal */}
+      {showPayment && (
+        <PaymentModal
+          amount={doc.consultationFee}
+          appointmentData={{
+            patientId: user.id,
+            patientName: user.name,
+            doctorId: doc._id || doc.id,
+            doctorName: doc.doctorName,
+            doctorSpecialization: doc.specialization,
+            appointmentDate: selectedDay,
+            appointmentTime: selectedSlot,
+            symptoms: symptoms,
+          }}
+          onSuccess={() => {
+            setShowPayment(false);
+            setBooked(true);
+            setTimeout(() => { setBooked(false); setSelectedSlot(""); setSelectedDay(""); setSymptoms(""); }, 3000);
+          }}
+          onClose={() => setShowPayment(false)}
+        />
+      )}
+
+      {/* Success Modal */}
+      {booked && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-2xl border border-border w-full max-w-md p-6"
+          >
+              <div className="text-center py-8">
+                <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
+                <h3 className="text-foreground mb-2" style={{ fontFamily: "Nunito, sans-serif", fontWeight: 800, fontSize: "1.5rem" }}>
+                  Appointment Booked!
+                </h3>
+                <p className="text-muted-foreground text-sm">
+                  Your appointment with {doc.doctorName} on {selectedDay} at {selectedSlot} has been successfully paid and confirmed.
+                </p>
+              </div>
           </motion.div>
         </div>
       )}

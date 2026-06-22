@@ -10,8 +10,7 @@ const tabs = ["Overview", "Manage Users", "Manage Doctors", "Appointments", "Pay
 
 const PIE_COLORS = ["#1565c0", "#00897b", "#7c3aed", "#ea580c", "#0284c7", "#6b7280"];
 
-export function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState("Overview");
+export function AdminDashboard({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: (t: string) => void }) {
   const [users, setUsers] = useState<any[]>([]);
   const [docList, setDocList] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);

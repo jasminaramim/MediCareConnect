@@ -1,5 +1,8 @@
 import dotenv from "dotenv";
 dotenv.config({ path: "../.env" });
+import dns from "dns";
+dns.setDefaultResultOrder("ipv4first");
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
 import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
@@ -10,6 +13,8 @@ import appointmentRoutes from "./routes/appointments.js";
 import paymentRoutes from "./routes/payments.js";
 import analyticsRoutes from "./routes/analytics.js";
 import authRoutes from "./routes/auth.js";
+import prescriptionRoutes from "./routes/prescriptions.js";
+import reviewRoutes from "./routes/reviews.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -29,6 +34,8 @@ app.use("/api/appointments", appointmentRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/prescriptions", prescriptionRoutes);
+app.use("/api/reviews", reviewRoutes);
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Search, Star, Clock, MapPin, Filter, SlidersHorizontal, ChevronLeft, ChevronRight } from "lucide-react";
 import { motion } from "motion/react";
+import { api } from "../services/api";
 import { specializations } from "./mockData";
 import type { Doctor } from "./mockData";
 
@@ -16,42 +17,41 @@ export function FindDoctors() {
   const [showFilters, setShowFilters] = useState(false);
 
   const [doctorsList, setDoctorsList] = useState<any[]>([]);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalDoctors, setTotalDoctors] = useState(0);
 
   useEffect(() => {
     const fetchDoctors = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/doctors");
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          setDoctorsList(data);
+        const res = await api.doctors.list({
+          page,
+          limit: PAGE_SIZE,
+          search: query,
+          specialization: selectedSpec,
+          sort: sortBy,
+        });
+        
+        if (res.doctors) {
+          setDoctorsList(res.doctors);
+          setTotalPages(res.totalPages || 1);
+          setTotalDoctors(res.total || res.doctors.length);
+        } else if (Array.isArray(res)) {
+          setDoctorsList(res);
+          setTotalPages(Math.ceil(res.length / PAGE_SIZE));
+          setTotalDoctors(res.length);
         }
       } catch (error) {
         console.error("Error fetching doctors:", error);
       }
     };
-    fetchDoctors();
-  }, []);
+
+    const timeoutId = setTimeout(() => fetchDoctors(), 300);
+    return () => clearTimeout(timeoutId);
+  }, [query, selectedSpec, sortBy, page]);
 
   useEffect(() => {
     setPage(1);
   }, [query, selectedSpec, sortBy]);
-
-  const filtered = doctorsList
-    .filter((d) => d.verificationStatus === "verified")
-    .filter((d) => {
-      const q = query.toLowerCase();
-      return !q || d.doctorName.toLowerCase().includes(q) || d.specialization.toLowerCase().includes(q) || d.hospitalName.toLowerCase().includes(q);
-    })
-    .filter((d) => !selectedSpec || d.specialization === selectedSpec)
-    .sort((a, b) => {
-      if (sortBy === "fee") return a.consultationFee - b.consultationFee;
-      if (sortBy === "experience") return b.experience - a.experience;
-      if (sortBy === "rating") return b.rating - a.rating;
-      return 0;
-    });
-
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="bg-background min-h-screen">
@@ -62,7 +62,7 @@ export function FindDoctors() {
             <h1 className="text-white mb-2" style={{ fontFamily: "Nunito, sans-serif", fontWeight: 800, fontSize: "clamp(1.75rem, 4vw, 2.75rem)" }}>
               Find Your Doctor
             </h1>
-            <p className="text-white/70">Search from {doctorsList.filter(d => d.verificationStatus === "verified").length}+ verified specialists</p>
+            <p className="text-white/70">Search from {totalDoctors}+ specialists</p>
           </motion.div>
 
           {/* Search bar */}
@@ -150,7 +150,7 @@ export function FindDoctors() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="flex items-center justify-between mb-6">
           <p className="text-muted-foreground text-sm">
-            Showing <span className="font-semibold text-foreground">{filtered.length}</span> doctors
+            Showing <span className="font-semibold text-foreground">{totalDoctors}</span> doctors
             {selectedSpec && <> in <span className="font-semibold text-primary">{selectedSpec}</span></>}
           </p>
           <div className="flex items-center gap-2">
@@ -167,7 +167,7 @@ export function FindDoctors() {
           </div>
         </div>
 
-        {paginated.length === 0 ? (
+        {doctorsList.length === 0 ? (
           <div className="text-center py-20">
             <p className="text-4xl mb-4">🔍</p>
             <h3 className="text-foreground mb-2" style={{ fontFamily: "Nunito, sans-serif", fontWeight: 700 }}>No doctors found</h3>
@@ -175,8 +175,8 @@ export function FindDoctors() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {paginated.map((doc, i) => (
-              <DoctorCard key={doc.id} doc={doc} index={i} />
+            {doctorsList.map((doc, i) => (
+              <DoctorCard key={doc.id || doc._id} doc={doc} index={i} />
             ))}
           </div>
         )}
@@ -221,7 +221,7 @@ function DoctorCard({ doc, index }: { doc: Doctor; index: number }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.06 }}
     >
-      <Link to={`/doctors/${doc.id}`} className="group block bg-white rounded-2xl border border-border hover:shadow-lg transition-all overflow-hidden">
+      <Link to={`/doctors/${(doc as any)._id || doc.id}`} className="group block bg-white rounded-2xl border border-border hover:shadow-lg transition-all overflow-hidden">
         <div className="relative h-52 bg-secondary overflow-hidden">
           <img
             src={doc.profileImage}

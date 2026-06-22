@@ -1,6 +1,10 @@
 import dotenv from "dotenv";
 dotenv.config({ path: "../.env" });
 import mongoose from "mongoose";
+import dns from "dns";
+dns.setDefaultResultOrder("ipv4first");
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
+
 import User from "./models/User.js";
 import Doctor from "./models/Doctor.js";
 import Appointment from "./models/Appointment.js";

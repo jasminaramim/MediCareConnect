@@ -25,6 +25,7 @@ interface RegisterData {
   password: string;
   role: UserRole;
   phone: string;
+  photo?: string;
 }
 
 const API_URL = "http://localhost:5000/api";
